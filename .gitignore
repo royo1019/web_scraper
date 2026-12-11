@@ -16,3 +16,7 @@ frontend/dist/
 # Vercel / OS
 .vercel/
 .DS_Store
+.vercel
+.env*
+!.env.example
+!.env.example
