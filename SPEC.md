@@ -1,6 +1,6 @@
 # Spec: AI Web Page Summarizer
 
-Status: **Draft v2**. Source: `task.md`. GitHub repo: `royo1019/web_scraper` (public).
+Status: **Implemented** (all 5 milestones done). Live: https://web-scraper-neon-eight.vercel.app. Source: `task.md`. GitHub repo: `royo1019/web_scraper` (public).
 
 ## 1. Goal
 
