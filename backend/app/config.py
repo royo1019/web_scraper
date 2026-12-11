@@ -1,6 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # backend/.env, resolved relative to this file so it works from any directory.
@@ -10,7 +11,12 @@ ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
 
+    # Read from backend/.env locally and from Vercel env vars in production.
+    # When unset, the SDK falls back to its own credential lookup.
+    anthropic_api_key: SecretStr | None = None
     claude_model: str = "claude-haiku-5-5"
+    claude_timeout_seconds: float = 40.0
+    claude_max_tokens: int = 8000
 
     fetch_timeout_seconds: float = 10.0
     max_redirects: int = 5

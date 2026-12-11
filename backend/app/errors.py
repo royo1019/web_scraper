@@ -52,3 +52,26 @@ def no_content() -> AppError:
         422,
         "Couldn't find readable text — this site may need JavaScript.",
     )
+
+
+def rate_limited(retry_after: int) -> AppError:
+    return AppError(
+        "RATE_LIMITED",
+        429,
+        "Too many requests — please wait a minute and try again.",
+        headers={"Retry-After": str(retry_after)},
+    )
+
+
+def ai_refused() -> AppError:
+    return AppError("AI_REFUSED", 422, "The AI couldn't summarize this page.")
+
+
+def ai_unavailable(
+    message: str = "The AI service is busy — please try again shortly.",
+) -> AppError:
+    return AppError("AI_UNAVAILABLE", 503, message)
+
+
+def internal_error() -> AppError:
+    return AppError("INTERNAL_ERROR", 500, "Something went wrong on our side.")
