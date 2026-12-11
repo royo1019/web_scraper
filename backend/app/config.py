@@ -1,0 +1,28 @@
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# backend/.env, resolved relative to this file so it works from any directory.
+ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
+
+    claude_model: str = "claude-haiku-5-5"
+
+    fetch_timeout_seconds: float = 10.0
+    max_redirects: int = 5
+    max_page_bytes: int = 5 * 1024 * 1024
+    max_content_chars: int = 60_000
+    min_words: int = 50
+    max_url_length: int = 2048
+
+    rate_limit_per_minute: int = 5
+    rate_limit_per_day: int = 30
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
