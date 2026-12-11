@@ -18,6 +18,7 @@ from .url_guard import check_url
 USER_AGENT = "PageSummarizer/1.0 (+https://github.com/royo1019/web_scraper)"
 HTML_TYPES = ("text/html", "application/xhtml+xml")
 REDIRECT_CODES = (301, 302, 303, 307, 308)
+NON_CONTENT_TAGS = ("script", "style", "noscript", "template")
 NOISE_TAGS = ("script", "style", "noscript", "svg", "nav", "header", "footer", "aside", "form", "iframe", "template")
 META_CHARSET = re.compile(rb"""<meta[^>]+charset=["']?\s*([A-Za-z0-9_.:-]+)""", re.IGNORECASE)
 
@@ -152,12 +153,16 @@ def extract_text(html: str, url: str | None = None) -> tuple[str, str]:
     soup = BeautifulSoup(html, "lxml")
     title = extract_title(soup)
 
+    # Never treat code or "please enable JavaScript" notices as page content.
+    for tag in soup(NON_CONTENT_TAGS):
+        tag.decompose()
+
     main_text = trafilatura.extract(
-        html, url=url, include_comments=False, include_tables=True
+        str(soup), url=url, include_comments=False, include_tables=True
     ) or ""
     main_text = normalize_whitespace(main_text)
 
-    if count_words(main_text) < get_settings().min_words:
+    if count_words(main_text) < get_settings().fallback_threshold_words:
         fallback = normalize_whitespace(_fallback_text(soup))
         if count_words(fallback) > count_words(main_text):
             main_text = fallback

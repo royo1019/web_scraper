@@ -165,6 +165,30 @@ async def test_streamed_oversized_body_rejected(monkeypatch):
 
 
 @respx.mock
+@pytest.mark.parametrize(
+    "body",
+    [
+        "<p>This domain is for use in documentation examples.</p>",
+        "<p>Hello</p>",
+    ],
+)
+async def test_short_page_is_still_scraped(body):
+    html = f"<html><head><title>Short</title></head><body>{body}</body></html>"
+    respx.get(URL).respond(200, headers=HTML, text=html)
+    page = await run_scrape()
+    assert page.page_title == "Short"
+    assert page.word_count >= 1
+    assert page.text in body
+
+
+@respx.mock
+async def test_page_with_only_markup_has_no_content():
+    html = "<html><head><title>Blank</title></head><body><div></div></body></html>"
+    respx.get(URL).respond(200, headers=HTML, text=html)
+    await expect_error("NO_CONTENT", 422)
+
+
+@respx.mock
 async def test_javascript_only_page_has_no_content():
     respx.get(URL).respond(200, headers=HTML, text=fixture_html("empty_app.html"))
     await expect_error("NO_CONTENT", 422)

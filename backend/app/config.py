@@ -16,7 +16,12 @@ class Settings(BaseSettings):
     max_redirects: int = 5
     max_page_bytes: int = 5 * 1024 * 1024
     max_content_chars: int = 60_000
-    min_words: int = 50
+    # Pages with any readable text are summarized, however short.
+    # NO_CONTENT is returned only below this (i.e. no text at all).
+    min_words: int = 1
+    # If trafilatura finds fewer words than this, also try the
+    # BeautifulSoup fallback and keep whichever found more text.
+    fallback_threshold_words: int = 50
     max_url_length: int = 2048
 
     rate_limit_per_minute: int = 5
