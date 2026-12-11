@@ -15,7 +15,7 @@ A user pastes a URL and clicks **Summarize**. The backend fetches the page, extr
 | AI | Anthropic Claude API, paid with the owner's credits (see §1.1) |
 | Model | `claude-haiku-5-5`, set with `CLAUDE_MODEL` |
 | Summary format | Title, TL;DR (1–2 sentences) and 3–5 key points |
-| Hosting | One Vercel project: the static Vite build plus FastAPI as a Python serverless function |
+| Hosting | One Vercel project using Services (Beta): a Vite frontend service and a FastAPI backend service |
 | Extras | Clear error messages and basic tests |
 
 ### 1.1 Deviation from the brief
@@ -41,15 +41,13 @@ FastAPI  ──► url_guard ──► scraper (httpx + trafilatura/BS4) ──�
 ```
 
 - **Local:** Vite dev server on `:5173` proxies `/api/*` to uvicorn on `:8000`.
-- **Production:** Vercel serves `frontend/dist` and sends `/api/*` to the Python function.
+- **Production:** Vercel Services sends `/api/*` to the `backend` service (FastAPI) and everything else to the `frontend` service (Vite build).
 - The frontend always calls the relative path `/api/summarize`, so it needs no environment-specific config.
 
 ### Repository layout
 
 ```
 web_scraper/
-├── api/
-│   └── index.py              # Vercel entry point: `from backend.app.main import app`
 ├── backend/
 │   ├── app/
 │   │   ├── main.py           # FastAPI app, routes, exception handlers
@@ -66,6 +64,8 @@ web_scraper/
 │   │   ├── test_scraper.py
 │   │   └── test_api.py
 │   ├── .env.example
+│   ├── .python-version       # 3.12, read by Vercel
+│   ├── requirements.txt      # runtime Python deps
 │   └── requirements-dev.txt  # pytest, respx, etc.
 ├── frontend/
 │   ├── src/
@@ -76,8 +76,7 @@ web_scraper/
 │   │   └── styles.css
 │   ├── vite.config.ts        # dev proxy /api → :8000
 │   └── package.json
-├── requirements.txt          # runtime Python deps (Vercel installs from root)
-├── vercel.json               # build command, output dir, /api rewrite
+├── vercel.json               # Services: frontend + backend, /api routing
 ├── .gitignore                # includes .env, .venv, node_modules, dist
 └── README.md
 ```
@@ -246,9 +245,9 @@ Each request logs one structured line: URL host, status code, error code, timing
 
 1. **Backend:**
    - `python -m venv .venv && source .venv/bin/activate`
-   - `pip install -r requirements.txt -r backend/requirements-dev.txt`
+   - `pip install -r backend/requirements.txt -r backend/requirements-dev.txt`
    - Credentials: run `ant auth login` (browser sign-in, no key needed), **or** `cp backend/.env.example backend/.env` and set `ANTHROPIC_API_KEY`.
-   - `uvicorn backend.app.main:app --reload --port 8000`
+   - `cd backend && uvicorn app.main:app --reload --port 8000`
 2. **Frontend:** `cd frontend && npm install && npm run dev`, then open http://localhost:5173.
 3. **Tests:** `pytest backend/tests` and `cd frontend && npm test`.
 
@@ -256,14 +255,16 @@ The README also covers: where the `.env` file goes (`backend/.env`), the Vercel 
 
 ## 8. Deployment (Vercel)
 
-- `vercel.json`:
-  - `buildCommand: "cd frontend && npm ci && npm run build"`
-  - `outputDirectory: "frontend/dist"`
-  - rewrite `/api/(.*)` to `/api/index`
-  - function `maxDuration: 60`
-- Python runtime 3.12, with deps from the root `requirements.txt`: `fastapi`, `anthropic`, `httpx`, `trafilatura`, `beautifulsoup4`, `lxml`, `pydantic-settings`.
+- `vercel.json` uses **Vercel Services (Beta)**:
+  - `frontend` service: root `frontend/`, Vite detected automatically, with a catch-all rewrite to `/index.html` so deep links work.
+  - `backend` service: root `backend/`, entrypoint `app.main:app`. It receives the original path, so routes keep the `/api` prefix.
+  - Top-level rewrites: `/api/(.*)` goes to `backend`, everything else to `frontend`.
+  - Why Services: with the plain setup, Vercel detected FastAPI and sent *all* traffic to Python, which broke the frontend (found in milestone 1).
+- Python runtime 3.12 (`backend/.python-version`), with deps from `backend/requirements.txt`: `fastapi`, `anthropic`, `httpx`, `trafilatura`, `beautifulsoup4`, `lxml`, `pydantic-settings`.
+- Pushing to `main` deploys to production through the Vercel GitHub integration.
 - Environment variables: set `ANTHROPIC_API_KEY` for the Production environment.
-- **Risk to check early:** that `api/index.py` can import the `backend/` package on Vercel, and that the bundle stays under the size limit with `lxml`. Milestone 1 deploys a skeleton for this reason.
+- **Still to check (milestone 2):** that the bundle stays under the size limit once `lxml` and `trafilatura` are added.
+- Live URL: https://web-scraper-neon-eight.vercel.app
 
 ## 9. Testing
 
